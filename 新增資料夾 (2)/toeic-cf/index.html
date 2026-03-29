@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>多益刷題器 AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a2e;
+    --paper: #f8f5f0;
+    --accent: #e63946;
+    --accent2: #457b9d;
+    --gold: #f4a261;
+    --correct: #2a9d8f;
+    --wrong: #e63946;
+    --card: #ffffff;
+    --border: #e0dbd3;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Noto Sans TC', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--sans);
+    background: var(--paper);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background-image:
+      radial-gradient(circle at 15% 25%, rgba(69,123,157,0.08) 0%, transparent 50%),
+      radial-gradient(circle at 85% 75%, rgba(230,57,70,0.06) 0%, transparent 50%);
+  }
+  .app { width: 100%; max-width: 640px; }
+  .header { text-align: center; margin-bottom: 28px; }
+  .header .badge {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 3px;
+    text-transform: uppercase; color: var(--accent2);
+    border: 1px solid var(--accent2); display: inline-block;
+    padding: 4px 12px; margin-bottom: 12px;
+  }
+  .header h1 { font-size: 28px; font-weight: 700; line-height: 1.2; }
+  .header h1 span { color: var(--accent); }
+  .header p { margin-top: 8px; font-size: 14px; color: #666; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 4px; padding: 32px;
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .field label {
+    display: block; font-family: var(--mono); font-size: 11px;
+    letter-spacing: 2px; text-transform: uppercase; color: #888; margin-bottom: 8px;
+  }
+  .field select {
+    width: 100%; padding: 10px 14px; border: 1.5px solid var(--border);
+    border-radius: 2px; font-family: var(--sans); font-size: 14px;
+    background: var(--paper); color: var(--ink); cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%231a1a2e' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center;
+  }
+  .field select:focus { outline: none; border-color: var(--accent2); }
+  .field { margin-bottom: 16px; }
+  .btn {
+    width: 100%; padding: 14px; font-family: var(--mono); font-size: 14px;
+    font-weight: 700; letter-spacing: 1px; border: 2px solid var(--ink);
+    border-radius: 2px; cursor: pointer; transition: transform .1s, box-shadow .1s;
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .btn:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--ink); }
+  .btn:active { transform: translate(1px,1px); box-shadow: 2px 2px 0 var(--ink); }
+  .btn-primary { background: var(--ink); color: var(--paper); }
+  .btn-secondary { background: var(--paper); color: var(--ink); }
+  .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .quiz-meta .progress-text { font-family: var(--mono); font-size: 12px; color: #888; }
+  .type-badge { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; padding: 3px 8px; border-radius: 2px; }
+  .type-badge.grammar { background: #e8f4f8; color: var(--accent2); border: 1px solid var(--accent2); }
+  .type-badge.vocab { background: #fff3e8; color: var(--gold); border: 1px solid var(--gold); }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; margin-bottom: 24px; overflow: hidden; }
+  .progress-bar-fill { height: 100%; background: var(--accent); transition: width .3s ease; }
+  .question-text { font-size: 17px; line-height: 1.7; margin-bottom: 24px; font-weight: 500; }
+  .question-text strong { color: var(--accent); }
+  .options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 24px; }
+  .option {
+    display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+    border: 1.5px solid var(--border); border-radius: 2px; cursor: pointer;
+    transition: border-color .15s, background .15s; font-size: 15px;
+  }
+  .option:hover { border-color: var(--accent2); background: #f0f7ff; }
+  .option.selected { border-color: var(--accent2); background: #e8f4fd; }
+  .option.correct { border-color: var(--correct); background: #e8f7f5; }
+  .option.wrong { border-color: var(--wrong); background: #fdecea; }
+  .option-key {
+    font-family: var(--mono); font-size: 12px; font-weight: 700;
+    width: 28px; height: 28px; display: flex; align-items: center;
+    justify-content: center; border: 1.5px solid currentColor; border-radius: 2px; flex-shrink: 0;
+  }
+  .explanation-box {
+    background: #f5f9fc; border-left: 3px solid var(--accent2);
+    padding: 14px 16px; font-size: 14px; line-height: 1.6;
+    margin-bottom: 20px; display: none; border-radius: 0 2px 2px 0;
+  }
+  .explanation-box.show { display: block; }
+  .explanation-box strong { color: var(--accent2); }
+  .loading { text-align: center; padding: 40px; }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin .8s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading p { font-family: var(--mono); font-size: 12px; color: #888; letter-spacing: 1px; }
+  .score-display { text-align: center; padding: 24px 0; border-bottom: 1px solid var(--border); margin-bottom: 24px; }
+  .score-big { font-family: var(--mono); font-size: 56px; font-weight: 700; line-height: 1; color: var(--accent); }
+  .score-label { font-size: 14px; color: #888; margin-top: 6px; }
+  .score-sub { font-size: 13px; color: #999; margin-top: 4px; font-family: var(--mono); }
+  .result-item { border: 1px solid var(--border); border-radius: 2px; margin-bottom: 12px; overflow: hidden; }
+  .result-item-header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; background: var(--paper); }
+  .result-item-header:hover { background: #f0f0ec; }
+  .result-status { font-family: var(--mono); font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 2px; flex-shrink: 0; }
+  .status-correct { background: #e8f7f5; color: var(--correct); }
+  .status-wrong { background: #fdecea; color: var(--wrong); }
+  .result-q-text { font-size: 13px; color: #555; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .result-item-body { display: none; padding: 12px 16px; border-top: 1px solid var(--border); font-size: 13px; line-height: 1.6; background: #fff; }
+  .result-item-body.open { display: block; }
+  .result-item-body .your-ans { color: var(--wrong); }
+  .result-item-body .correct-ans { color: var(--correct); font-weight: 600; }
+  .result-item-body .expl { margin-top: 8px; padding: 8px 12px; background: #f5f9fc; border-left: 3px solid var(--accent2); font-size: 12.5px; }
+  .hidden { display: none !important; }
+  .error-box { background: #fdecea; border: 1px solid var(--wrong); border-radius: 2px; padding: 16px; font-size: 14px; color: var(--wrong); margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="badge">AI Powered</div>
+    <h1>多益刷題器 <span>AI</span></h1>
+    <p>題目由 Claude 即時生成，每次不重複</p>
+  </div>
+
+  <div id="setup" class="card">
+    <div class="setup-grid">
+      <div class="field">
+        <label>題目類型</label>
+        <select id="q-type">
+          <option value="mixed">綜合混合</option>
+          <option value="grammar">文法題</option>
+          <option value="vocab">單字題</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>題數</label>
+        <select id="q-count">
+          <option value="3">3 題</option>
+          <option value="5">5 題</option>
+          <option value="10">10 題</option>
+        </select>
+      </div>
+    </div>
+    <div class="field">
+      <label>難度</label>
+      <select id="q-difficulty">
+        <option value="beginner">初級 (600分以下)</option>
+        <option value="intermediate" selected>中級 (600–800分)</option>
+        <option value="advanced">高級 (800分以上)</option>
+      </select>
+    </div>
+    <div id="setup-error" class="error-box hidden"></div>
+    <button class="btn btn-primary" onclick="startQuiz()">▶ 開始刷題</button>
+  </div>
+
+  <div id="loading" class="card hidden">
+    <div class="loading">
+      <div class="spinner"></div>
+      <p>AI 正在生成題目中...</p>
+    </div>
+  </div>
+
+  <div id="quiz" class="card hidden">
+    <div class="quiz-meta">
+      <span class="progress-text" id="progress-text">題目 1 / 5</span>
+      <span class="type-badge" id="type-badge">Grammar</span>
+    </div>
+    <div class="progress-bar">
+      <div class="progress-bar-fill" id="progress-fill" style="width:0%"></div>
+    </div>
+    <div class="question-text" id="question-text"></div>
+    <div class="options" id="options"></div>
+    <div class="explanation-box" id="explanation"></div>
+    <button class="btn btn-primary" id="next-btn" onclick="nextQuestion()">下一題</button>
+  </div>
+
+  <div id="result" class="card hidden">
+    <div class="score-display">
+      <div class="score-big" id="score-pct">0%</div>
+      <div class="score-label" id="score-label">得分</div>
+      <div class="score-sub" id="score-sub">0 / 0</div>
+    </div>
+    <div id="review-list"></div>
+    <button class="btn btn-secondary" onclick="resetQuiz()" style="margin-top:8px;">↩ 重新測驗</button>
+  </div>
+</div>
+
+<script>
+let questions = [], idx = 0, answers = [], answered = false;
+
+const screens = ['setup','loading','quiz','result'];
+function show(id) { screens.forEach(s => document.getElementById(s).classList.add('hidden')); document.getElementById(id).classList.remove('hidden'); }
+
+async function startQuiz() {
+  const type = document.getElementById('q-type').value;
+  const count = document.getElementById('q-count').value;
+  const difficulty = document.getElementById('q-difficulty').value;
+  const errBox = document.getElementById('setup-error');
+  errBox.classList.add('hidden');
+  show('loading');
+
+  try {
+    // 呼叫自己的 Vercel serverless function，不直接打 Anthropic
+    const res = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type, count: parseInt(count), difficulty }),
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Server error');
+
+    questions = data.questions;
+    idx = 0; answers = [];
+    show('quiz');
+    loadQuestion();
+  } catch(e) {
+    show('setup');
+    errBox.textContent = '題目生成失敗：' + e.message;
+    errBox.classList.remove('hidden');
+  }
+}
+
+function loadQuestion() {
+  answered = false;
+  const q = questions[idx];
+  const total = questions.length;
+  document.getElementById('progress-text').textContent = `題目 ${idx+1} / ${total}`;
+  document.getElementById('progress-fill').style.width = `${(idx/total)*100}%`;
+  const badge = document.getElementById('type-badge');
+  badge.textContent = q.type === 'grammar' ? 'Grammar 文法' : 'Vocabulary 單字';
+  badge.className = 'type-badge ' + q.type;
+  document.getElementById('question-text').innerHTML = q.question.replace(/-----/g, '<strong>_____</strong>');
+  const optDiv = document.getElementById('options');
+  optDiv.innerHTML = '';
+  ['A','B','C','D'].forEach((key, i) => {
+    const el = document.createElement('div');
+    el.className = 'option';
+    el.innerHTML = `<span class="option-key">${key}</span><span>${q.options[i].replace(/^[A-D]\)\s*/,'')}</span>`;
+    el.onclick = () => selectOption(i);
+    optDiv.appendChild(el);
+  });
+  document.getElementById('explanation').className = 'explanation-box';
+  document.getElementById('next-btn').textContent = idx === total-1 ? '提交並查看成績' : '下一題';
+}
+
+function selectOption(i) {
+  if (answered) return;
+  answered = true;
+  answers.push(i);
+  const q = questions[idx];
+  document.querySelectorAll('.option').forEach((el, j) => {
+    if (j === q.answer) el.classList.add('correct');
+    else if (j === i && i !== q.answer) el.classList.add('wrong');
+  });
+  const expl = document.getElementById('explanation');
+  expl.innerHTML = `<strong>解析：</strong> ${q.explanation}`;
+  expl.classList.add('show');
+}
+
+function nextQuestion() {
+  if (!answered) { alert('請先選擇答案！'); return; }
+  if (idx < questions.length - 1) { idx++; loadQuestion(); }
+  else showResult();
+}
+
+function showResult() {
+  show('result');
+  const total = questions.length;
+  const score = answers.filter((a,i) => a === questions[i].answer).length;
+  const pct = Math.round(score/total*100);
+  document.getElementById('score-pct').textContent = pct + '%';
+  document.getElementById('score-label').textContent = pct >= 80 ? '優秀！繼續保持 🎯' : pct >= 60 ? '不錯！還有進步空間 📚' : '加油！多練習 💪';
+  document.getElementById('score-sub').textContent = `${score} / ${total} 答對`;
+  const list = document.getElementById('review-list');
+  list.innerHTML = '';
+  questions.forEach((q, i) => {
+    const ok = answers[i] === q.answer;
+    const item = document.createElement('div');
+    item.className = 'result-item';
+    item.innerHTML = `
+      <div class="result-item-header" onclick="this.nextElementSibling.classList.toggle('open')">
+        <span class="result-status ${ok?'status-correct':'status-wrong'}">${ok?'✔ 答對':'✘ 答錯'}</span>
+        <span class="result-q-text">${q.question}</span>
+      </div>
+      <div class="result-item-body">
+        ${!ok ? `<p class="your-ans">你的答案：${q.options[answers[i]]}</p>` : ''}
+        <p class="correct-ans">正確答案：${q.options[q.answer]}</p>
+        <div class="expl"><strong>解析：</strong> ${q.explanation}</div>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function resetQuiz() { show('setup'); }
+</script>
+</body>
+</html>
